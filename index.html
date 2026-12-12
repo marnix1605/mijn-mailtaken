@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mijn mailtaken</title>
+<meta name="claude:search" content="Persoonlijk takendashboard dat inkomende e-mail uit Gmail en Outlook omzet in een takenlijst: wat vandaag zeker moet, wat deze week kan en wat later mag. Je vinkt taken af, voegt eigen taken toe en opent de mail met één tik. Donkerblauwe kopband met witte taakkaarten en een magenta accent, zoals een to-do app of inbox-zero planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#111d3d);--ink:light-dark(#0b1530,#e8ecf6);--soft:light-dark(#55607a,#9aa6c2);--line:light-dark(#dde2ee,#223058);--band:#0b1f4b;--acc:#e0115f;--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+button{cursor:pointer;border-radius:10px;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:22px 16px 26px}
+.wrap{max-width:1100px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.top p{margin:4px 0 0;color:#b9c4e3}
+h1{font-size:clamp(32px,6vw,48px)}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+header button{background:transparent;color:#fff;border-color:#3b5291}
+header button.pri{background:var(--acc);border-color:var(--acc)}
+.big{display:flex;gap:28px;flex-wrap:wrap;margin-top:22px}
+.big div{font-size:14px;color:#b9c4e3}
+.big b{display:block;font:800 40px/1 "Red Hat Display",sans-serif;color:#fff}
+.big .hot b{color:#ff5c98}
+.accs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.acc{font-size:14px;padding:6px 12px;border-radius:999px;background:#152c63;color:#dbe2f5}
+.acc.err{background:#5a1030}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding:10px 16px}
+nav button{flex:none;border-radius:999px}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{padding:8px 16px 60px}
+section{margin-top:26px}
+h2{font-size:24px;display:flex;align-items:baseline;gap:10px}
+h2 small{font:500 15px "Red Hat Text",sans-serif;color:var(--soft)}
+.note{color:var(--soft);font-size:14px;margin:6px 0 0}
+ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+li.t{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;align-items:start}
+li.t.today{border-left:5px solid var(--acc)}
+.chk{width:44px;height:44px;padding:0;border-radius:50%;border:2px solid var(--soft);background:transparent;display:grid;place-items:center}
+.chk:hover{border-color:var(--ok)}
+.done .chk{background:var(--ok);border-color:var(--ok);color:#fff}
+.done .tt{text-decoration:line-through;color:var(--soft)}
+.tt{font-weight:600;font-size:17px;margin-top:9px}
+.meta{grid-column:2;font-size:14px;color:var(--soft);display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.why{grid-column:2;font-size:15px}
+.tag{font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px;background:light-dark(#e7ebf5,#1c2a52);color:var(--ink)}
+.tag.hm{background:light-dark(#dbe9ff,#16325f)}.tag.gm{background:light-dark(#ffe1e8,#4a1730)}.tag.wk{background:light-dark(#e5f3e9,#173d2a)}
+.due{color:var(--acc);font-weight:600}
+.meta a{color:var(--ink)}
+.linkbtn{border:0;background:none;min-height:32px;padding:0 4px;color:var(--soft);text-decoration:underline;font-size:14px}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:18px;color:var(--soft)}
+form.add{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+form.add input{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);color:var(--ink)}
+form.add select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--panel);color:var(--ink)}
+details{margin-top:26px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.status{font-size:14px;color:#b9c4e3;margin-top:10px;min-height:21px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #b9c4e3;border-top-color:transparent;border-radius:50%;animation:r 1s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes r{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Vandaag zeker doen</h1><p id="today"></p></div>
+   <div class="hbtns">
+    <button id="install" hidden>Installeer als app</button>
+    <button id="refresh" class="pri">Vernieuwen</button>
+   </div>
+  </div>
+  <div class="big">
+   <div class="hot"><b id="nToday">–</b>vandaag</div>
+   <div><b id="nWeek">–</b>deze week</div>
+   <div><b id="nDone">–</b>afgevinkt vandaag</div>
+  </div>
+  <div class="accs" id="accs"></div>
+  <div class="status" id="status"></div>
+ </div>
+</header>
+<nav><div class="wrap" id="filters"></div></nav>
+<main class="wrap">
+ <section><h2>Vandaag <small id="cToday"></small></h2><ul id="lToday"></ul></section>
+ <section><h2>Deze week <small id="cWeek"></small></h2><ul id="lWeek"></ul></section>
+ <section>
+  <h2>Eigen taken</h2>
+  <p class="note">Voor werkmail (UZ Gent, UGent) of iets dat niet in een mail staat. Geen patiëntgegevens invullen.</p>
+  <form class="add" id="addForm">
+   <input id="addText" placeholder="Nieuwe taak, bv. Medbook validaties nakijken" autocomplete="off" aria-label="Nieuwe taak">
+   <select id="addAcc" aria-label="Account"><option value="werk">Werk</option><option value="hotmail">Hotmail</option><option value="gmail">Gmail</option></select>
+   <select id="addWhen" aria-label="Wanneer"><option value="vandaag">Vandaag</option><option value="week">Deze week</option></select>
+   <button type="submit">Toevoegen</button>
+  </form>
+  <p class="note" id="dbNote" hidden>Afvinken en eigen taken worden niet bewaard in deze weergave.</p>
+ </section>
+ <details id="laterBox"><summary>Ter info, geen actie nodig (<span id="cLater">0</span>)</summary><ul id="lLater"></ul></details>
+ <details><summary>Afgevinkt (<span id="cDone">0</span>)</summary><ul id="lDone"></ul></details>
+ <p class="note">Gmail en Hotmail worden live gelezen, enkel lezen. Deze app verstuurt, verplaatst of verwijdert nooit mails.</p>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ACC={gmail:{n:'Gmail',c:'gm'},hotmail:{n:'Hotmail',c:'hm'},werk:{n:'Werk',c:'wk'}};
+const now=new Date();
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const TODAY=ymd(now);
+$('today').textContent=now.toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long'});
+const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
+
+let mails={gmail:null,hotmail:null};
+let accState={gmail:'laden…',hotmail:'laden…',werk:'eigen taken'};
+let accErr={};
+let analysis=null;   // {key:{bucket,task,why,due}}
+let done={};         // key -> {at,title}
+let own=[];          // manual tasks
+let filter='alles';
+let db=null,sample=null,mcp=null;
+try{filter=localStorage.getItem('mt-filter')||'alles'}catch(e){}
+
+/* ---------- connectors ---------- */
+const keyOf=(acc,id)=>acc+'_'+fnv(String(id));
+function parseGmail(p){
+  const th=(p&&p.threads)||[];
+  return th.map(t=>{const m=(t.messages||[])[0]||{};const dn=(m.addressDisplayNames||[]).find(a=>a.emailAddress===m.sender);
+    return {acc:'gmail',id:t.id,key:keyOf('gmail',t.id),subject:m.subject||'(geen onderwerp)',from:(dn&&dn.displayName)||m.sender||'',date:m.date||'',snippet:(m.snippet||'').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&'),unread:(m.labelIds||[]).includes('UNREAD'),url:t.viewUrl||m.viewUrl||''}});
+}
+function parseOutlook(res){
+  const out=[];const blocks=(res&&res.content)||[];
+  for(const b of blocks){if(b.type!=='text')continue;let o;try{o=JSON.parse(b.text)}catch(e){continue}
+    for(const m of (Array.isArray(o)?o:[o])){if(!m||!m.id)continue;
+      out.push({acc:'hotmail',id:m.id,key:keyOf('hotmail',m.id),subject:m.subject||'(geen onderwerp)',from:m.senderName||m.sender||'',date:m.receivedDateTime||'',snippet:(m.summary||'').replace(/\s+/g,' ').slice(0,260),unread:m.isRead===false,url:m.webLink||''})}}
+  if(!out.length&&Array.isArray(res&&res.payload))for(const m of res.payload)if(m&&m.id)out.push({acc:'hotmail',id:m.id,key:keyOf('hotmail',m.id),subject:m.subject||'',from:m.senderName||m.sender||'',date:m.receivedDateTime||'',snippet:(m.summary||'').slice(0,260),unread:m.isRead===false,url:m.webLink||''});
+  return out;
+}
+const ERR={needs_reauth:'opnieuw aanmelden nodig (claude.ai → Instellingen → Connectors)',server_not_connected:'niet gekoppeld (claude.ai → Instellingen → Connectors)',selection_required:'kies welk account je wil gebruiken',not_in_manifest:'niet toegestaan voor deze app',blocked_by_policy:'niet beschikbaar',approval_required:'toestemming nodig, tik op Vernieuwen',server_unavailable:'tijdelijk onbereikbaar',held_export:'niet beschikbaar in deze weergave'};
+const DENY=['needs_reauth','server_not_connected','not_in_manifest','blocked_by_policy','approval_required','selection_required'];
+const GQ={query:'in:inbox newer_than:21d -category:promotions -category:social',pageSize:30,view:'THREAD_VIEW_SUMMARY'};
+const OQ={folderName:'Inbox',order:'newest',limit:25,offset:0};
+let unw=[];
+function onMail(acc,parse){return ev=>{
+  if(ev.type==='data'){mails[acc]=parse(ev.result);accErr[acc]=null;
+    const st=ev.result.cache&&ev.result.cache.storedAt;accState[acc]=mails[acc].length+' mails'+(st?' · '+new Date(st).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}):'');
+    scheduleAnalyse();}
+  else{const c=ev.error&&ev.error.code;accErr[acc]=ERR[c]||'kon niet laden';if(DENY.includes(c))mails[acc]=[];accState[acc]=accErr[acc];}
+  render();}}
+function watch(){
+  unw.forEach(u=>u());unw=[];
+  unw.push(mcp.watchTool('Gmail','search_threads',GQ,onMail('gmail',r=>parseGmail(r.payload)),{cache:{staleTime:120000,gcTime:86400000},refetchInterval:600000}));
+  unw.push(mcp.watchTool('Microsoft 365','outlook_email_search',OQ,onMail('hotmail',parseOutlook),{cache:{staleTime:120000,gcTime:86400000},refetchInterval:600000}));
+}
+async function refreshAll(){
+  if(!mcp)return;
+  status('Mails ophalen…',true);
+  const jobs=[['gmail','Gmail','search_threads',GQ,r=>parseGmail(r.payload)],['hotmail','Microsoft 365','outlook_email_search',OQ,parseOutlook]];
+  await Promise.all(jobs.map(async([acc,s,t,inp,p])=>{
+    try{const r=await mcp.callTool(s,t,inp,{cache:{staleTime:0,gcTime:86400000,refresh:true}});mails[acc]=p(r);accErr[acc]=null;accState[acc]=mails[acc].length+' mails · net nu'}
+    catch(e){accErr[acc]=ERR[e&&e.code]||'kon niet laden';accState[acc]=accErr[acc]}
+  }));
+  render();analyse(true);
+}
+
+/* ---------- prioritising ---------- */
+const RULES=`Je bent een e-mailassistent. Zet de recente inbox van de gebruiker om in taken.
+Accounts: hotmail = huishouden (facturen, bank, notaris, school van de kinderen, afspraken). gmail = online diensten, bestellingen, GitHub.
+Kies per mail een bucket:
+- "vandaag": moet vandaag of morgen gebeuren: deadline vandaag/morgen, betaling die (bijna) vervalt, iets bevestigen of antwoorden waar iemand op wacht, onverwachte beveiligingsmelding die hij moet nakijken, afspraak vandaag/morgen.
+- "week": vraagt actie maar kan deze week: factuur betalen met latere vervaldatum, formulier/document invullen of nakijken, antwoord zonder haast.
+- "info": geen actie nodig (bevestigingen, nieuwsbrieven, meldingen, verificatiecodes, automatische meldingen, al afgehandeld).
+Schrijf "task" als korte Nederlandse opdracht die met een werkwoord begint (max 8 woorden, bv. "Schoolrekening ORS betalen"). "why": één korte zin waarom. "due": datum JJJJ-MM-DD als die in de mail staat, anders "".
+Antwoord met ALLEEN een JSON-array, één object per mail: [{"k":"<sleutel>","b":"vandaag|week|info","task":"…","why":"…","due":""}]`;
+let anTimer=null,anCtl=null,anBusy=false;
+function scheduleAnalyse(){clearTimeout(anTimer);anTimer=setTimeout(()=>analyse(false),1200)}
+async function analyse(force){
+  const all=[...(mails.gmail||[]),...(mails.hotmail||[])];
+  if(!all.length){render();return}
+  const open=all.filter(m=>!done[m.key]);
+  if(!sample){analysis=heuristic(all);render();return}
+  if(anBusy&&!force)return;
+  anCtl&&anCtl.abort();anCtl=new AbortController();anBusy=true;
+  status('Claude zet je mails om in taken…',true);
+  const list=open.map(m=>({k:m.key,acc:m.acc,van:m.from,onderwerp:m.subject,datum:(m.date||'').slice(0,10),gelezen:!m.unread,tekst:m.snippet.slice(0,240)}));
+  const prompt=RULES+`\n\nVandaag is ${TODAY}.\nMails:\n`+JSON.stringify(list);
+  try{
+    const arr=await sample.json(prompt,{signal:anCtl.signal,cache:force?{gcTime:21600000,refresh:true}:{gcTime:21600000}});
+    const a={};if(Array.isArray(arr))for(const x of arr)if(x&&x.k)a[String(x.k)]={bucket:['vandaag','week','info'].includes(x.b)?x.b:'info',task:String(x.task||''),why:String(x.why||''),due:/^\d{4}-\d\d-\d\d$/.test(x.due||'')?x.due:''};
+    const h=heuristic(all);for(const k in h)if(!a[k])a[k]=h[k];
+    analysis=a;status('');
+  }catch(e){
+    if(e&&e.code==='cancelled'){anBusy=false;return}
+    analysis=heuristic(all);
+    if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e&&e.code)){sample=null;status('Eenvoudige sortering (Claude-analyse uit).')}
+    else if(e&&e.code==='rate_limited')status('Claude is even druk, eenvoudige sortering gebruikt. Probeer later Vernieuwen.');
+    else status('Analyse lukte niet, eenvoudige sortering gebruikt.');
+  }
+  anBusy=false;render();
+}
+function heuristic(all){
+  const a={};
+  for(const m of all){const s=(m.subject+' '+m.snippet).toLowerCase();let b='info';
+    if(/(vervaldatum|herinnering|aanmaning|laatste kans|dringend|vandaag|morgen|bevestig|actie vereist|action required)/.test(s))b='vandaag';
+    else if(/(factuur|rekening|betaal|betaling|invullen|formulier|ondertekenen|document|afspraak|uitnodiging|antwoord)/.test(s))b='week';
+    if(/(nieuwsbrief|newsletter|verificatiecode|verification code|sudo|promo|korting)/.test(s))b='info';
+    a[m.key]={bucket:b,task:m.subject,why:'Van '+m.from,due:''};}
+  return a;
+}
+
+/* ---------- storage ---------- */
+async function setDone(key,title,on){
+  if(on)done[key]={at:Date.now(),day:TODAY,title};else delete done[key];
+  render();
+  if(!db)return;
+  try{const d=db.doc('done/'+key);on?await d.set({at:Date.now(),day:TODAY,title:String(title).slice(0,200)}):await d.delete()}catch(e){status('Opslaan lukte niet.')}
+}
+async function addOwn(text,acc,when){
+  const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const t={id,title:text.slice(0,200),acc,bucket:when,created:Date.now()};
+  own.push(t);render();
+  if(db)try{await db.doc('tasks/'+id).set(t)}catch(e){status('Opslaan lukte niet.')}
+}
+async function delOwn(id){own=own.filter(t=>t.id!==id);delete done['own_'+id];render();if(db)try{await db.doc('tasks/'+id).delete();await db.doc('done/own_'+id).delete()}catch(e){}}
+
+/* ---------- render ---------- */
+function status(t,spin){$('status').innerHTML=t?(spin?'<span class="spin"></span>':'')+esc(t):''}
+function items(){
+  const out=[];
+  for(const acc of ['hotmail','gmail'])for(const m of mails[acc]||[]){
+    const a=(analysis&&analysis[m.key])||{bucket:'pending',task:m.subject,why:'',due:''};
+    out.push({key:m.key,acc,bucket:a.bucket,title:a.task||m.subject,why:a.why,due:a.due,from:m.from,subject:m.subject,url:m.url,date:m.date});}
+  for(const t of own)out.push({key:'own_'+t.id,own:t.id,acc:t.acc,bucket:t.bucket,title:t.title,why:'',due:'',from:'',subject:'',url:'',date:''});
+  return out;
+}
+function card(i){
+  const isDone=!!done[i.key];
+  const url=/^https:\/\//.test(i.url)?i.url:'';
+  const d=i.due?`<span class="due">tegen ${esc(new Date(i.due+'T12:00').toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short'}))}</span>`:'';
+  return `<li class="t${i.bucket==='vandaag'&&!isDone?' today':''}${isDone?' done':''}" data-k="${esc(i.key)}">
+   <button class="chk" data-act="chk" aria-label="${isDone?'Niet meer afgevinkt':'Afvinken'}: ${esc(i.title)}">${isDone?'✓':''}</button>
+   <div class="tt">${esc(i.title)}</div>
+   ${i.why?`<div class="why">${esc(i.why)}</div>`:''}
+   <div class="meta"><span class="tag ${ACC[i.acc].c}">${ACC[i.acc].n}</span>${d}${i.from?`<span>${esc(i.from)}</span>`:''}${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Open mail</a>`:''}${i.own?`<button class="linkbtn" data-act="del">Verwijderen</button>`:''}</div>
+  </li>`;
+}
+function render(){
+  const all=items();
+  const vis=all.filter(i=>filter==='alles'||i.acc===filter);
+  const open=vis.filter(i=>!done[i.key]);
+  const by=b=>open.filter(i=>i.bucket===b).sort((x,y)=>(x.due||'9')<(y.due||'9')?-1:1);
+  const T=by('vandaag'),W=by('week'),L=by('info'),P=by('pending');
+  const D=vis.filter(i=>done[i.key]).sort((x,y)=>done[y.key].at-done[x.key].at);
+  const loading=mails.gmail===null||mails.hotmail===null||(!analysis&&(mails.gmail||mails.hotmail||[]).length);
+  const emptyMsg=t=>`<li class="empty">${esc(t)}</li>`;
+  $('lToday').innerHTML=T.length?T.map(card).join(''):emptyMsg(loading||P.length?'Even geduld, je mails worden gelezen…':'Niets dat vandaag zeker moet. Mooi zo.');
+  $('lWeek').innerHTML=W.length?W.map(card).join(''):emptyMsg(loading||P.length?'…':'Niets meer voor deze week.');
+  $('lLater').innerHTML=L.map(card).join('');
+  $('lDone').innerHTML=D.slice(0,40).map(card).join('');
+  $('cToday').textContent=T.length+' open';$('cWeek').textContent=W.length+' open';
+  $('cLater').textContent=L.length;$('cDone').textContent=D.length;
+  const aT=all.filter(i=>!done[i.key]);
+  $('nToday').textContent=aT.filter(i=>i.bucket==='vandaag').length;
+  $('nWeek').textContent=aT.filter(i=>i.bucket==='week').length;
+  $('nDone').textContent=Object.values(done).filter(d=>d.day===TODAY).length;
+  $('accs').innerHTML=['hotmail','gmail','werk'].map(a=>`<span class="acc${accErr[a]?' err':''}">${ACC[a].n}: ${esc(accState[a])}</span>`).join('');
+  $('filters').innerHTML=['alles','hotmail','gmail','werk'].map(f=>{const n=all.filter(i=>!done[i.key]&&(i.bucket==='vandaag'||i.bucket==='week')&&(f==='alles'||i.acc===f)).length;
+    return `<button data-f="${f}" aria-pressed="${filter===f}">${f==='alles'?'Alles':ACC[f].n} · ${n}</button>`}).join('');
+}
+
+/* ---------- events ---------- */
+document.body.addEventListener('click',e=>{
+  const f=e.target.closest('[data-f]');
+  if(f){filter=f.dataset.f;try{localStorage.setItem('mt-filter',filter)}catch(x){}render();return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const li=b.closest('li[data-k]');const k=li.dataset.k;
+  const it=items().find(i=>i.key===k);if(!it)return;
+  if(b.dataset.act==='chk')setDone(k,it.title,!done[k]);
+  if(b.dataset.act==='del')delOwn(it.own);
+});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('addText').value.trim();if(!v)return;addOwn(v,$('addAcc').value,$('addWhen').value);$('addText').value='';$('addText').focus()});
+$('refresh').addEventListener('click',()=>{if(!mcp){status('Mails lezen kan enkel in de Claude-app of op claude.ai.');return}refreshAll()});
+render();
+
+/* ---------- capabilities ---------- */
+(async()=>{
+  const c=window.claude;
+  if(!c||!c.use){status('Open deze pagina in Claude om je mails te zien.');accState.gmail=accState.hotmail='niet beschikbaar';render();return}
+  c.use('desktop').then(async d=>{try{const s=await d?.install?.state();const btn=$('install');
+    if(s==='available'){btn.hidden=false;btn.onclick=()=>d.install.request().catch(()=>{})}
+    else if(s==='installed'&&d.install.open){btn.hidden=false;btn.textContent='Open app';btn.onclick=()=>d.install.open().catch(()=>{})}}catch(e){}}).catch(()=>{});
+  c.use('sample').then(s=>{sample=s;if(analysis===null)scheduleAnalyse()}).catch(()=>{});
+  c.use('db').then(d=>{db=d;if(!db){$('dbNote').hidden=false;return}
+    let t=setTimeout(()=>{$('dbNote').hidden=false},10000);
+    try{
+      db.collection('done').onSnapshot(s=>{clearTimeout(t);$('dbNote').hidden=true;const o={};for(const x of s.docs)o[x.id]=x.data();done=o;render()},()=>{$('dbNote').hidden=false});
+      db.collection('tasks').onSnapshot(s=>{own=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>{});
+    }catch(e){$('dbNote').hidden=false}
+  }).catch(()=>{$('dbNote').hidden=false});
+  mcp=await c.use('mcp').catch(()=>null);
+  if(!mcp){status('Je mailaccounts zijn niet bereikbaar in deze weergave.');accState.gmail=accState.hotmail='niet beschikbaar';render();return}
+  watch();
+})();
+}
+</script>
+</body>
+</html>
