@@ -154,8 +154,8 @@ function onMail(acc,parse){return ev=>{
   render();}}
 function watch(){
   unw.forEach(u=>u());unw=[];
-  unw.push(mcp.watchTool('Gmail','search_threads',GQ,onMail('gmail',r=>parseGmail(r.payload)),{cache:{staleTime:120000,gcTime:86400000},refetchInterval:600000}));
-  unw.push(mcp.watchTool('Microsoft 365','outlook_email_search',OQ,onMail('hotmail',parseOutlook),{cache:{staleTime:120000,gcTime:86400000},refetchInterval:600000}));
+  unw.push(mcp.watchTool('Gmail','search_threads',GQ,onMail('gmail',r=>parseGmail(r.payload)),{cache:{staleTime:900000,gcTime:86400000},refetchInterval:900000}));
+  unw.push(mcp.watchTool('Microsoft 365','outlook_email_search',OQ,onMail('hotmail',parseOutlook),{cache:{staleTime:900000,gcTime:86400000},refetchInterval:900000}));
 }
 async function refreshAll(){
   if(!mcp)return;
@@ -165,7 +165,7 @@ async function refreshAll(){
     try{const r=await mcp.callTool(s,t,inp,{cache:{staleTime:0,gcTime:86400000,refresh:true}});mails[acc]=p(r);accErr[acc]=null;accState[acc]=mails[acc].length+' mails · net nu'}
     catch(e){accErr[acc]=ERR[e&&e.code]||'kon niet laden';accState[acc]=accErr[acc]}
   }));
-  render();analyse(true);
+  render();analyse(false);
 }
 
 /* ---------- prioritising ---------- */
@@ -177,32 +177,42 @@ Kies per mail een bucket:
 - "info": geen actie nodig (bevestigingen, nieuwsbrieven, meldingen, verificatiecodes, automatische meldingen, al afgehandeld).
 Schrijf "task" als korte Nederlandse opdracht die met een werkwoord begint (max 8 woorden, bv. "Schoolrekening ORS betalen"). "why": één korte zin waarom. "due": datum JJJJ-MM-DD als die in de mail staat, anders "".
 Antwoord met ALLEEN een JSON-array, één object per mail: [{"k":"<sleutel>","b":"vandaag|week|info","task":"…","why":"…","due":""}]`;
-let anTimer=null,anCtl=null,anBusy=false;
+let anTimer=null,anCtl=null,anBusy=false,anLoaded=false,saved={};
 function scheduleAnalyse(){clearTimeout(anTimer);anTimer=setTimeout(()=>analyse(false),1200)}
+function mergeAnalysis(all){const a=heuristic(all);for(const k in saved)a[k]=saved[k];analysis=a}
+async function saveAn(k,v){saved[k]=v;if(db)try{await db.doc('an/'+k).set(v)}catch(e){}}
 async function analyse(force){
   const all=[...(mails.gmail||[]),...(mails.hotmail||[])];
   if(!all.length){render();return}
+  if(db&&!anLoaded&&!force){return}
+  mergeAnalysis(all);
   const open=all.filter(m=>!done[m.key]);
-  if(!sample){analysis=heuristic(all);render();return}
+  const todo=force?open:open.filter(m=>!saved[m.key]||saved[m.key].day!==TODAY);
+  if(!sample||!todo.length){status('');render();return}
   if(anBusy&&!force)return;
   anCtl&&anCtl.abort();anCtl=new AbortController();anBusy=true;
-  status('Claude zet je mails om in taken…',true);
-  const list=open.map(m=>({k:m.key,acc:m.acc,van:m.from,onderwerp:m.subject,datum:(m.date||'').slice(0,10),gelezen:!m.unread,tekst:m.snippet.slice(0,240)}));
+  status(todo.length===1?'Claude leest 1 nieuwe mail…':`Claude leest ${todo.length} nieuwe mails…`,true);
+  render();
+  const list=todo.map(m=>({k:m.key,acc:m.acc,van:m.from,onderwerp:m.subject,datum:(m.date||'').slice(0,10),gelezen:!m.unread,tekst:m.snippet.slice(0,240)}));
   const prompt=RULES+`\n\nVandaag is ${TODAY}.\nMails:\n`+JSON.stringify(list);
   try{
     const arr=await sample.json(prompt,{signal:anCtl.signal,cache:force?{gcTime:21600000,refresh:true}:{gcTime:21600000}});
-    const a={};if(Array.isArray(arr))for(const x of arr)if(x&&x.k)a[String(x.k)]={bucket:['vandaag','week','info'].includes(x.b)?x.b:'info',task:String(x.task||''),why:String(x.why||''),due:/^\d{4}-\d\d-\d\d$/.test(x.due||'')?x.due:''};
-    const h=heuristic(all);for(const k in h)if(!a[k])a[k]=h[k];
-    analysis=a;status('');
+    const byK={};for(const m of todo)byK[m.key]=m;
+    if(Array.isArray(arr))for(const x of arr){const m=x&&byK[String(x.k)];if(!m)continue;
+      saveAn(m.key,{acc:m.acc,bucket:['vandaag','week','info'].includes(x.b)?x.b:'info',task:String(x.task||'').slice(0,200),why:String(x.why||'').slice(0,300),due:/^\d{4}-\d\d-\d\d$/.test(x.due||'')?x.due:'',subject:String(m.subject).slice(0,200),from:String(m.from).slice(0,120),url:String(m.url).slice(0,600),date:m.date,day:TODAY,at:Date.now()});}
+    mergeAnalysis(all);status('');
   }catch(e){
     if(e&&e.code==='cancelled'){anBusy=false;return}
-    analysis=heuristic(all);
     if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e&&e.code)){sample=null;status('Eenvoudige sortering (Claude-analyse uit).')}
     else if(e&&e.code==='rate_limited')status('Claude is even druk, eenvoudige sortering gebruikt. Probeer later Vernieuwen.');
     else status('Analyse lukte niet, eenvoudige sortering gebruikt.');
   }
   anBusy=false;render();
+  cleanup();
 }
+let cleaned=false;
+function cleanup(){if(cleaned||!db)return;cleaned=true;const lim=Date.now()-30*864e5;
+  for(const k in saved)if((saved[k].at||0)<lim){delete saved[k];db.doc('an/'+k).delete().catch(()=>{})}}
 function heuristic(all){
   const a={};
   for(const m of all){const s=(m.subject+' '+m.snippet).toLowerCase();let b='info';
@@ -232,7 +242,8 @@ async function delOwn(id){own=own.filter(t=>t.id!==id);delete done['own_'+id];re
 function status(t,spin){$('status').innerHTML=t?(spin?'<span class="spin"></span>':'')+esc(t):''}
 function items(){
   const out=[];
-  for(const acc of ['hotmail','gmail'])for(const m of mails[acc]||[]){
+  for(const acc of ['hotmail','gmail'])if(mails[acc]===null){for(const k in saved){const s=saved[k];if(s.acc===acc)out.push({key:k,acc,bucket:s.bucket,title:s.task||s.subject,why:s.why,due:s.due,from:s.from,subject:s.subject,url:s.url,date:s.date})}}
+  else for(const m of mails[acc]){
     const a=(analysis&&analysis[m.key])||{bucket:'pending',task:m.subject,why:'',due:''};
     out.push({key:m.key,acc,bucket:a.bucket,title:a.task||m.subject,why:a.why,due:a.due,from:m.from,subject:m.subject,url:m.url,date:m.date});}
   for(const t of own)out.push({key:'own_'+t.id,own:t.id,acc:t.acc,bucket:t.bucket,title:t.title,why:'',due:'',from:'',subject:'',url:'',date:''});
@@ -256,7 +267,7 @@ function render(){
   const by=b=>open.filter(i=>i.bucket===b).sort((x,y)=>(x.due||'9')<(y.due||'9')?-1:1);
   const T=by('vandaag'),W=by('week'),L=by('info'),P=by('pending');
   const D=vis.filter(i=>done[i.key]).sort((x,y)=>done[y.key].at-done[x.key].at);
-  const loading=mails.gmail===null||mails.hotmail===null||(!analysis&&(mails.gmail||mails.hotmail||[]).length);
+  const loading=(mails.gmail===null||mails.hotmail===null)&&!Object.keys(saved).length;
   const emptyMsg=t=>`<li class="empty">${esc(t)}</li>`;
   $('lToday').innerHTML=T.length?T.map(card).join(''):emptyMsg(loading||P.length?'Even geduld, je mails worden gelezen…':'Niets dat vandaag zeker moet. Mooi zo.');
   $('lWeek').innerHTML=W.length?W.map(card).join(''):emptyMsg(loading||P.length?'…':'Niets meer voor deze week.');
@@ -295,10 +306,12 @@ render();
     if(s==='available'){btn.hidden=false;btn.onclick=()=>d.install.request().catch(()=>{})}
     else if(s==='installed'&&d.install.open){btn.hidden=false;btn.textContent='Open app';btn.onclick=()=>d.install.open().catch(()=>{})}}catch(e){}}).catch(()=>{});
   c.use('sample').then(s=>{sample=s;if(analysis===null)scheduleAnalyse()}).catch(()=>{});
-  c.use('db').then(d=>{db=d;if(!db){$('dbNote').hidden=false;return}
+  c.use('db').then(d=>{db=d;if(!db){$('dbNote').hidden=false;anLoaded=true;return}
     let t=setTimeout(()=>{$('dbNote').hidden=false},10000);
     try{
       db.collection('done').onSnapshot(s=>{clearTimeout(t);$('dbNote').hidden=true;const o={};for(const x of s.docs)o[x.id]=x.data();done=o;render()},()=>{$('dbNote').hidden=false});
+      const at=setTimeout(()=>{anLoaded=true;scheduleAnalyse()},8000);
+      db.collection('an').onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache&&!s.docs.length)return;clearTimeout(at);const o={};for(const x of s.docs)o[x.id]=x.data();saved=o;const first=!anLoaded;anLoaded=true;if(mails.gmail||mails.hotmail)mergeAnalysis([...(mails.gmail||[]),...(mails.hotmail||[])]);render();if(first)scheduleAnalyse()},()=>{anLoaded=true;scheduleAnalyse()});
       db.collection('tasks').onSnapshot(s=>{own=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>{});
     }catch(e){$('dbNote').hidden=false}
   }).catch(()=>{$('dbNote').hidden=false});
