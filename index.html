@@ -130,10 +130,12 @@ let own=[];          // manual tasks
 let filter='alles';
 let db=null,sample=null,mcp=null;
 // De knop "Naar to-do-app": het adres staat in de eigen gegevens van de pagina (prefs/todo), niet in dit bestand.
-// De taak gaat mee na de # (…/#nieuw=<taak>) en komt dus niet bij de server van de to-do-app terecht voor je + tikt.
+// De taak gaat mee na de # (…/#nieuw=<taak>&tegen=<deadline>) en komt dus niet bij de server van de to-do-app terecht voor je + tikt.
 let todoUrl='';
 const cleanTodo=v=>{try{const u=new URL(String(v||'').trim());return u.protocol==='https:'?u.origin+u.pathname.replace(/\/+$/,''):''}catch(e){return ''}};
 try{todoUrl=cleanTodo(localStorage.getItem('mt-todo'))}catch(e){}
+// Met een deadline gaat die mee als &tegen=JJJJ-MM-DD; Vandaag zet ze dan als "uiterlijk …" in het invoerveld.
+const todoLink=i=>todoUrl+'/#nieuw='+encodeURIComponent(i.title)+(/^\d{4}-\d\d-\d\d$/.test(i.due||'')?'&tegen='+i.due:'');
 try{filter=localStorage.getItem('mt-filter')||'alles'}catch(e){}
 
 /* ---------- connectors ---------- */
@@ -267,7 +269,7 @@ function card(i){
    <button class="chk" data-act="chk" aria-label="${isDone?'Niet meer afgevinkt':'Afvinken'}: ${esc(i.title)}">${isDone?'✓':''}</button>
    <div class="tt">${esc(i.title)}</div>
    ${i.why?`<div class="why">${esc(i.why)}</div>`:''}
-   <div class="meta"><span class="tag ${ACC[i.acc].c}">${ACC[i.acc].n}</span>${d}${i.from?`<span>${esc(i.from)}</span>`:''}${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Open mail</a>`:''}${todoUrl&&!isDone?`<a href="${esc(todoUrl+'/#nieuw='+encodeURIComponent(i.title))}" target="_blank" rel="noopener">Naar to-do-app</a>`:''}${i.own?`<button class="linkbtn" data-act="del">Verwijderen</button>`:''}</div>
+   <div class="meta"><span class="tag ${ACC[i.acc].c}">${ACC[i.acc].n}</span>${d}${i.from?`<span>${esc(i.from)}</span>`:''}${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Open mail</a>`:''}${todoUrl&&!isDone?`<a href="${esc(todoLink(i))}" target="_blank" rel="noopener">Naar to-do-app</a>`:''}${i.own?`<button class="linkbtn" data-act="del">Verwijderen</button>`:''}</div>
   </li>`;
 }
 function render(){
