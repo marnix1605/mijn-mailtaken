@@ -1,0 +1,34 @@
+/* De uitleg "Zet de app op je toestel" (installeer.js). Hetzelfde bestand in elke app; de kleuren komen van
+   de pagina: --ig-vlak, --ig-tekst, --ig-zacht, --ig-lijn, --ig-accent, --ig-op-accent. */
+.ig{box-sizing:border-box;border:1px solid var(--ig-lijn,#d5dbe0);border-radius:16px;padding:0;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--ig-vlak,#fff);color:var(--ig-tekst,#17222b);font:inherit;overflow:auto}
+.ig::backdrop{background:rgba(10,16,20,.55)}
+.ig *{box-sizing:border-box}
+.ig-in{display:flex;flex-direction:column;gap:14px;padding:18px 18px 16px}
+.ig-kop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ig-kop h2:focus{outline:none}
+.ig-kop h2{margin:0;font:inherit;font-size:20px;font-weight:700;line-height:1.25;letter-spacing:0;text-transform:none;color:inherit;border:0;padding:0}
+.ig-x{font:inherit;font-size:22px;line-height:1;min-width:44px;min-height:44px;margin:-10px -10px 0 0;border:0;border-radius:10px;background:none;color:var(--ig-zacht,#5d6b76);cursor:pointer}
+.ig p{margin:0}
+.ig-sub{color:var(--ig-zacht,#5d6b76);font-size:14px;line-height:1.4}
+.ig-tabs{display:flex;gap:6px;background:color-mix(in srgb,var(--ig-lijn,#d5dbe0) 45%,transparent);border-radius:12px;padding:4px}
+.ig-tabs button{flex:1;font:inherit;font-weight:600;min-height:44px;border:0;border-radius:9px;background:none;color:var(--ig-zacht,#5d6b76);cursor:pointer}
+.ig-tabs button[aria-pressed="true"]{background:var(--ig-vlak,#fff);color:var(--ig-tekst,#17222b);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.ig-stappen{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ig-stap{display:grid;grid-template-columns:30px minmax(0,1fr) 52px;gap:12px;align-items:center;border:1px solid var(--ig-lijn,#d5dbe0);border-radius:12px;padding:10px 12px}
+.ig-nr{width:30px;height:30px;border-radius:50%;background:var(--ig-accent,#0f6e8c);color:var(--ig-op-accent,#fff);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}
+.ig-wat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ig-wat b{font-weight:600;line-height:1.3}
+.ig-teken{width:52px;height:52px;border-radius:12px;background:color-mix(in srgb,var(--ig-accent,#0f6e8c) 12%,transparent);color:var(--ig-accent,#0f6e8c);display:flex;align-items:center;justify-content:center}
+.ig-teken svg{width:32px;height:32px;display:block}
+.ig-knop{font:inherit;font-weight:600;min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid var(--ig-lijn,#d5dbe0);background:var(--ig-vlak,#fff);color:var(--ig-tekst,#17222b);cursor:pointer}
+.ig-knop.ig-hoofd{background:var(--ig-accent,#0f6e8c);border-color:var(--ig-accent,#0f6e8c);color:var(--ig-op-accent,#fff)}
+.ig-knop:disabled{opacity:.55;cursor:default}
+.ig-rij{display:flex;flex-wrap:wrap;gap:8px}
+.ig-rij .ig-knop{flex:1 1 140px}
+.ig-let{border-left:4px solid var(--ig-accent,#0f6e8c);background:color-mix(in srgb,var(--ig-accent,#0f6e8c) 10%,transparent);border-radius:6px;padding:10px 12px;font-size:15px;line-height:1.4}
+.ig-code{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.ig-code output{font-family:ui-monospace,Consolas,monospace;font-size:30px;font-weight:600;letter-spacing:.14em;color:var(--ig-accent,#0f6e8c);user-select:all}
+.ig-link{font-family:ui-monospace,Consolas,monospace;font-size:13px;width:100%;padding:10px;border-radius:8px;border:1px solid var(--ig-lijn,#d5dbe0);background:none;color:inherit}
+.ig :focus-visible{outline:2px solid var(--ig-accent,#0f6e8c);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.ig[open]{animation:ig-in .18s ease-out}}
+@keyframes ig-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
