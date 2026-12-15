@@ -3,7 +3,7 @@
 // Outlook mails. Nothing leaves this pc.
 // Run: node test/e2e.cjs   (env: BASE, OWNER_KEY, SHOTS=dir for screenshots)
 const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const BASE = process.env.BASE || 'http://127.0.0.1:8787';
 const KEY = process.env.OWNER_KEY || 'local-owner-key-1234567890';
 const SHOTS = process.env.SHOTS || '';
@@ -28,13 +28,33 @@ const OUTLOOK = [
   { id: 'o1', subject: 'Herinnering: schoolrekening', from: { emailAddress: { name: 'School', address: 's@school.be' } }, receivedDateTime: NOW, bodyPreview: 'Gelieve te betalen', isRead: false, webLink: 'https://outlook.live.com/owa/?ItemID=o1' },
   { id: 'o2', subject: 'Je pakket is onderweg', from: { emailAddress: { name: 'bpost', address: 'b@bpost.be' } }, receivedDateTime: NOW, bodyPreview: 'Track & trace', isRead: true, webLink: 'https://outlook.live.com/owa/?ItemID=o2' },
 ];
+// A phone for the morning notification: a key pair made here; its pushes arrive at the stand-in.
+const b64u = (b) => Buffer.from(b).toString('base64url');
+const pushes = [];
+const gsm = (() => { const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys(); const auth = crypto.randomBytes(16);
+  return { ecdh, auth, endpoint: 'http://127.0.0.1:' + PORT + '/push/gsm', keys: { p256dh: b64u(ecdh.getPublicKey()), auth: b64u(auth) } }; })();
+// RFC 8291 / RFC 8188 decryption, the way a phone does it.
+function decrypt(dev, body) {
+  const salt = body.subarray(0, 16), idlen = body[20], asPub = body.subarray(21, 21 + idlen), ct = body.subarray(21 + idlen);
+  const shared = dev.ecdh.computeSecret(asPub);
+  const ikm = Buffer.from(crypto.hkdfSync('sha256', shared, dev.auth, Buffer.concat([Buffer.from('WebPush: info\0'), dev.ecdh.getPublicKey(), asPub]), 32));
+  const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16));
+  const nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+  const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce);
+  d.setAuthTag(ct.subarray(ct.length - 16));
+  const pt = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+  let end = pt.length - 1; while (end >= 0 && pt[end] === 0) end--;
+  return JSON.parse(pt.subarray(0, end).toString('utf8'));
+}
 const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   let body = '';
-  req.on('data', (c) => (body += c));
+  const raw = [];
+  req.on('data', (c) => { body += c; raw.push(c); });
   req.on('end', () => {
     const p = u.pathname;
+    if (p.startsWith('/push/')) { pushes.push({ path: p, headers: req.headers, body: Buffer.concat(raw) }); res.writeHead(201); return res.end(); }
     if (p === '/google/auth' || p === '/ms/auth') {
       const to = new URL(u.searchParams.get('redirect_uri'));
       to.searchParams.set('code', p.startsWith('/google') ? 'gcode' : 'mcode');
@@ -174,7 +194,28 @@ const srv = http.createServer((req, res) => {
   const st = await (await fetch(BASE + '/api/state', { headers: hdr })).json();
   ok(!JSON.stringify(st).includes('gr1') && !JSON.stringify(st).includes('ga'), 'the tokens never go to the browser');
 
-  console.log('7. Unlinking and signing out');
+  console.log('7. The morning notification');
+  const post = async (pth, b) => (await fetch(BASE + pth, { method: 'POST', headers: { ...hdr, 'x-mt': '1' }, body: JSON.stringify(b) })).json();
+  ok(!(await post('/api/push/subscribe', { endpoint: 'https://x.example/p', keys: { p256dh: 'kort', auth: 'x' } })).ok, 'a device with bad keys is refused');
+  ok((await post('/api/push/subscribe', { endpoint: gsm.endpoint, keys: gsm.keys })).ok, 'the phone subscribes');
+  const tst = await post('/api/push/test', {});
+  ok(tst.sent === 1 && pushes.length === 1 && decrypt(gsm, pushes[0].body).title === 'Testmelding', 'the test message arrives and the phone can read it');
+  pushes.length = 0;
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(Date.now() + 61000);
+  const mo = await post('/api/morning', { on: true, time: hm });
+  ok(mo.ok && mo.push.on && mo.push.time === hm && mo.push.devices === 1, 'morning notification on, at ' + hm);
+  await page.reload(); await page.waitForSelector('#appView:not([hidden])');
+  await page.click('#pushBox summary');
+  ok((await page.isChecked('#mOn')) && (await page.inputValue('#mTime')) === hm && /op 1 toestel/.test(await text('#mSt')), 'Instellingen shows it: ' + (await text('#mSt')));
+  const t0 = Date.now();
+  while (!pushes.length && Date.now() - t0 < 130000) await new Promise((r) => setTimeout(r, 500));
+  const mm = pushes.length ? decrypt(gsm, pushes[0].body) : {};
+  ok(mm.title === 'Mijn mailtaken' && mm.body === '1 taak vandaag: Herinnering: schoolrekening.', 'at that time the phone gets what is open today (the invoice was ticked off): ' + JSON.stringify(mm));
+  await new Promise((r) => setTimeout(r, 1500));
+  ok(pushes.length === 1, 'once a day');
+  await shot('05-ochtendmelding');
+
+  console.log('8. Unlinking and signing out');
   await page.click('#accBox summary');
   await page.click('[data-off=hotmail]');
   await page.waitForFunction(() => /Outlook\/Hotmail koppelen/.test(document.querySelector('#accs').textContent));
@@ -185,7 +226,7 @@ const srv = http.createServer((req, res) => {
   await page.waitForSelector('#loginView:not([hidden])');
   ok(true, 'signed out on this device');
 
-  console.log('8. On an Android phone: the steps to put the app on the home screen');
+  console.log('9. On an Android phone: the steps to put the app on the home screen');
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', locale: 'nl-BE' });
   const pp = await phone.newPage();
   pp.on('pageerror', (e) => errors.push(e.message));
