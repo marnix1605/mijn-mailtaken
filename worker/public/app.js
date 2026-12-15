@@ -165,6 +165,40 @@ document.addEventListener('visibilitychange', () => {
 });
 let lastLoad = 0;
 
+/* ---------- ochtendmelding ---------- */
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64 = (s) => { const p = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(p + '='.repeat((4 - (p.length % 4)) % 4)), (c) => c.charCodeAt(0)); };
+function showPush(msg) {
+  const p = st.push || {};
+  $('mOn').checked = !!p.on; $('mTime').value = p.time || '07:30'; $('mTest').hidden = !p.devices;
+  $('mSt').textContent = msg || (p.on ? (p.devices ? 'Aan, op ' + p.devices + (p.devices === 1 ? ' toestel.' : ' toestellen.') : 'Aan, maar nog op geen enkel toestel: zet het aan op je gsm.') : '');
+}
+// Dit toestel inschrijven bij de pushdienst van de browser en de inschrijving aan de server geven.
+async function subscribeHere() {
+  if (!canPush()) throw new Error('Deze browser kan geen meldingen krijgen. Zet de app eerst op je gsm (knop bovenaan) en open ze van daar.');
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('Meldingen staan uit voor deze app. Zet ze aan in de instellingen van je gsm.');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(st.push.key) });
+  const j = sub.toJSON();
+  const r = await api('/api/push/subscribe', { endpoint: j.endpoint, keys: j.keys });
+  if (!r.ok) throw new Error('Dit toestel inschrijven lukte niet.');
+}
+async function setMorning(body, msg) {
+  try { const r = await api('/api/morning', body); st.push = r.push; showPush(msg); }
+  catch (e) { if (e.message !== 'login') showPush('Opslaan lukte niet.'); }
+}
+$('mOn').addEventListener('change', async () => {
+  if (!$('mOn').checked) return setMorning({ on: false }, 'Uit.');
+  try { await subscribeHere(); } catch (e) { $('mOn').checked = false; if (e.message !== 'login') showPush(e.message); return; }
+  setMorning({ on: true, time: $('mTime').value || '07:30' });
+});
+$('mTime').addEventListener('change', () => setMorning({ time: $('mTime').value || '07:30' }));
+$('mTest').addEventListener('click', async () => {
+  try { const r = await api('/api/push/test', {}); showPush(r.sent ? 'Testmelding verstuurd naar ' + r.sent + (r.sent === 1 ? ' toestel.' : ' toestellen.') : 'De testmelding raakte niet tot bij je toestel. Zet de melding uit en weer aan.'); }
+  catch (e) { if (e.message !== 'login') showPush('Versturen lukte niet.'); }
+});
+
 /* ---------- start ---------- */
 const NOTE = { gekoppeld: (p) => NAME[p] + ' is gekoppeld.', fout: (p) => p.endsWith('-instellen') ? NAME[p.replace('-instellen', '')] + ' is nog niet ingesteld op de server.' : 'Koppelen met ' + (NAME[p] || 'je mail') + ' lukte niet. Probeer opnieuw.' };
 async function start() {
@@ -180,6 +214,7 @@ async function start() {
   $('todoUrl').value = st.todo;
   if (st.todo) $('todoSt').textContent = 'De knop “Naar to-do-app” staat bij elke open taak.';
   if (!Object.values(st.accounts).some((a) => a.on)) $('accBox').open = true;
+  showPush();
   window.Installeer && window.Installeer.eersteKeer && window.Installeer.eersteKeer();
   lastLoad = Date.now();
   await loadMails(false);

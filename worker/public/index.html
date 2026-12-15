@@ -61,6 +61,11 @@
   <div id="accList"></div>
   <p class="note">Gmail vraagt je één keer per week opnieuw aan te melden: zo werkt Google voor een app die niet door Google gekeurd is. Outlook/Hotmail blijft gekoppeld.</p>
  </details>
+ <details id="pushBox"><summary>Ochtendmelding</summary>
+  <label class="accrow"><input type="checkbox" id="mOn"> <span>Elke ochtend een melding met wat er vandaag zeker moet</span></label>
+  <div class="accrow"><span>Om</span><input type="time" id="mTime" value="07:30" aria-label="Uur van de ochtendmelding"><button id="mTest">Testmelding</button></div>
+  <p class="note" id="mSt" role="status"></p>
+ </details>
  <details id="todoBox"><summary>Koppeling met je to-do-app</summary>
   <p class="note">Vul het adres van je to-do-app in (bv. Vandaag). Dan staat bij elke open taak een knop “Naar to-do-app”: die opent de app met de taak en de deadline klaar in het invoerveld.</p>
   <form class="add" id="todoForm"><input id="todoUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off" aria-label="Adres van je to-do-app"><button type="submit">Bewaar</button></form>

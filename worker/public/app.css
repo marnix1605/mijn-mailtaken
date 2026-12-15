@@ -70,3 +70,5 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .accrow b{min-width:9em}
 .btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none}
 .btnlink.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#pushBox input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
+#pushBox input[type=time]{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);color:var(--ink)}

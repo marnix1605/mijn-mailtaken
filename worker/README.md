@@ -14,6 +14,10 @@ Verschillen met de Claude-versie:
   dan "Gmail: opnieuw aanmelden" en één tik volstaat. Outlook/Hotmail blijft gekoppeld.
 - **Enkel jij**: aanmelden met je sleutel (`OWNER_KEY`), één keer per toestel via
   `https://mailtaken.todo-4821.workers.dev/#sleutel=<sleutel>`.
+- **Ochtendmelding** (Ochtendmelding onderaan, standaard 7u30): elke ochtend een melding op je gsm met de taken
+  voor vandaag die nog open staan, en een seintje als Gmail of Outlook opnieuw aanmelden vraagt. Zet ze aan op de
+  gsm waar je ze wil krijgen (best de app op het beginscherm, zie "Op je gsm zetten"). Geen extra geheimen nodig:
+  de app maakt haar eigen sleutels voor meldingen (`src/push.js`, `src/morning.js`).
 - Mails worden niet bewaard, alleen enkele minuten onthouden. Bewaard (in één Durable Object): de
   aanmeldingen bij Google en Microsoft, wat je afvinkte (60 dagen), eigen taken en het adres van je to-do-app.
 
@@ -73,6 +77,7 @@ Wat nog niet is ingesteld, toont de app als "nog niet ingesteld"; de rest werkt 
 - `src/worker.js`: de Worker en de Durable Object `Store` (aanmelden, koppelen, mails lezen, opslag)
 - `src/mail.js`: aanmelden bij Google en Microsoft (OAuth 2.0) en de mails lezen (Gmail API, Microsoft Graph)
 - `src/sort.js`: de trefwoorden en deadlines
+- `src/morning.js` en `src/push.js`: wanneer de ochtendmelding vertrekt, wat ze zegt, en Web Push zonder bibliotheken
 - `public/`: de pagina (`app.js`, `app.css`), iconen en de uitleg "Op je gsm zetten" (`installeer.js`, gedeeld
   met de andere apps)
 
@@ -85,6 +90,6 @@ bash test/ci.sh     # regels (test/sort.test.mjs) + in een browser (test/e2e.cjs
 
 `test/e2e.cjs` speelt Google en Microsoft na op poort 8799 (aanmelden, tokens, Gmail en Outlook), zodat
 alles lokaal getest wordt: koppelen, sorteren, afvinken, eigen taken, de knop naar de to-do-app, Gmail die
-na een week opnieuw aanmelden vraagt, ontkoppelen en de beveiliging. In GitHub draait datzelfde script bij
+na een week opnieuw aanmelden vraagt, de ochtendmelding (een nagebootste gsm ontcijfert ze), ontkoppelen en de beveiliging. In GitHub draait datzelfde script bij
 elke pull request (`.github/workflows/tests.yml` in de hoofdmap van de repo). Lokaal schrijft het script
 met `CI=true` een `.dev.vars` met testwaarden.
